@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.25)
 project(VelyraAppFramework DESCRIPTION "Small App Framework to quickly build ImGui apps")
 
 include(VelyraBuildUtils/VelyraBuildUtils.cmake)

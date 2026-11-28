@@ -5,7 +5,7 @@
 #include "LayoutNode.hpp"
 #include "LayoutDocking.hpp"
 
-#include <VelyraCore/ImGui/imgui_internal.h>
+#include <imgui_internal.h>
 
 namespace Velyra::App {
 
