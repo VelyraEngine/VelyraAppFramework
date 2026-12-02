@@ -1,5 +1,6 @@
 #pragma once
 
+#include <VelyraCore/ImGui/ImGui.hpp>
 #include <VelyraAppFramework/Widgets/IPanel.hpp>
 
 namespace Velyra::App::Widgets {
@@ -31,6 +32,18 @@ namespace Velyra::App::Widgets {
         PopupID getID() const { return m_PopupID; }
 
     protected:
+
+        /**
+         * @brief Size the popup gets every time it opens. It is also re-centered on the main viewport then.
+         *        Without this, ImGui auto-fits a modal to its content, so a popup with a lot of content can grow taller
+         *        than the main window. With multi-viewports enabled it then moves into its own OS window, which can
+         *        end up off-screen while still blocking input to all other windows.
+         * @param mainViewportSize Work size of the main viewport.
+         * @return Initial size, half the main viewport by default.
+         */
+        virtual ImVec2 getInitialSize(const ImVec2& mainViewportSize) const {
+            return {mainViewportSize.x * 0.5f, mainViewportSize.y * 0.5f};
+        }
 
         /**
          * @brief Called when the popup is closed when the user presses on the X-button in the top right corner.

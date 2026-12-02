@@ -17,6 +17,9 @@ namespace Velyra::App::Widgets {
             return;
         }
         ImGui::OpenPopup(m_ImGuiLabel.c_str());
+        const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(mainViewport->GetWorkCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(getInitialSize(mainViewport->WorkSize), ImGuiCond_Appearing);
         bool isOpen = true;
         if (ImGui::BeginPopupModal(m_ImGuiLabel.c_str(), &isOpen)) {
             drawContent();
