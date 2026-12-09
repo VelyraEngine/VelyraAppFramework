@@ -212,7 +212,7 @@ int main(const int argc, char* argv[]) {
     try {
         App::ApplicationDesc desc;
         desc.applicationName = "VelyraAppDemo";
-        desc.settings.settingsFile = App::getAppdataPath(desc.applicationName) / "settings_VelyraAppDemo.json";
+        desc.useDockSpace = true;
 
         // Git sync is configured in the "GitSync" object of the settings file (enableGitSync, remoteUrl, ...)
 

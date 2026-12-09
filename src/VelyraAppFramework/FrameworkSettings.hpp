@@ -13,7 +13,8 @@ namespace Velyra::App {
     };
 
     struct VL_API ContextSettings {
-        VL_GRAPHICS_API graphicsAPI = VL_API_OPENGL;
+        // VL_API_BEST lets the window pick the best API of the platform, ApplicationDesc::graphicsAPI overrides it
+        VL_GRAPHICS_API graphicsAPI = VL_API_BEST;
         bool enableVSync = true;
 
         VL_GENERATE_JSON_SERIALIZER_RELAXED(ContextSettings, graphicsAPI, enableVSync)

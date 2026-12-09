@@ -7,6 +7,8 @@
 #include <VelyraAppFramework/Widgets/Panel.hpp>
 #include <VelyraAppFramework/Widgets/Popup.hpp>
 #include <VelyraCore/Window/Window.hpp>
+#include <VelyraCore/Context/Context.hpp>
+#include "../src/VelyraAppFramework/FrameworkSettings.hpp"
 
 using namespace Velyra;
 using namespace Velyra::App;
@@ -83,6 +85,28 @@ namespace {
         }
     };
 
+    /**
+     * @brief Counts frames and asks the application to stop after a number of frames
+     */
+    class StoppingLayer: public Layer {
+    public:
+        StoppingLayer(AppData& appData, Application& app, const int stopAfterFrames):
+        Layer(appData), m_App(app), m_StopAfterFrames(stopAfterFrames) {}
+
+        void onUpdate(Duration /*deltaTime*/) override {
+            frameCount++;
+            if (frameCount == m_StopAfterFrames) {
+                m_App.requestStop();
+            }
+        }
+
+        static inline int frameCount = 0;
+
+    private:
+        Application& m_App;
+        int m_StopAfterFrames;
+    };
+
     class SecondLayer: public TestLayer {
     public:
         explicit SecondLayer(AppData& appData): TestLayer(appData) {}
@@ -116,12 +140,16 @@ protected:
         g_AppData = nullptr;
     }
 
-    UP<Application> createApplication() const {
+    static ApplicationDesc createApplicationDesc() {
         ApplicationDesc desc;
         desc.applicationName = "VelyraTestApplication";
         desc.settings.enableSave = false;
         desc.settings.settingsFile = fs::temp_directory_path() / "VelyraTestApplication" / "settings.json";
-        return createUP<Application>(desc, m_ProgramArgs);
+        return desc;
+    }
+
+    UP<Application> createApplication() const {
+        return createUP<Application>(createApplicationDesc(), m_ProgramArgs);
     }
 
     ProgramArgs m_ProgramArgs;
@@ -188,3 +216,75 @@ TEST_F(TestApplication, OpenPopupOnlyNotifiesChangedPopups) {
     g_AppData->closePopup(popupB->getID());
     EXPECT_EQ(popupB->closeCount, 1);
 }
+
+TEST_F(TestApplication, RequestStopEndsRunAfterTheCurrentFrame) {
+    auto app = createApplication();
+    StoppingLayer::frameCount = 0;
+    app->createAppLayer<StoppingLayer>(*app, 3);
+
+    app->run();
+
+    EXPECT_EQ(StoppingLayer::frameCount, 3);
+    EXPECT_TRUE(app->isStopRequested());
+    EXPECT_TRUE(app->getAppData().getWindow().isOpen()); // Stopping does not close the window
+}
+
+TEST_F(TestApplication, RequestStopBeforeRunSkipsAllFrames) {
+    auto app = createApplication();
+    StoppingLayer::frameCount = 0;
+    app->createAppLayer<StoppingLayer>(*app, 1);
+
+    app->requestStop();
+    app->run();
+
+    EXPECT_EQ(StoppingLayer::frameCount, 0);
+}
+
+TEST_F(TestApplication, DefaultGraphicsAPIIsResolvedByTheWindow) {
+    auto app = createApplication();
+
+    // Neither the app nor the settings ask for an API, the window picks one
+    EXPECT_NE(app->getAppData().getContext().getType(), VL_API_BEST);
+}
+
+TEST_F(TestApplication, SettingsKeepTheRequestedGraphicsAPI) {
+    ApplicationDesc desc = createApplicationDesc();
+    desc.settings.enableSave = true;
+    desc.settings.settingsFile = fs::temp_directory_path() / "VelyraTestApplication" / "settings_api.json";
+    fs::remove(desc.settings.settingsFile);
+
+    createUP<Application>(desc, m_ProgramArgs).reset(); // Saves the settings on destruction
+
+    // The resolved API (e.g. OpenGL) is not written back, so VL_API_BEST is evaluated again on the next start
+    const Settings settings(SettingsDesc{.enableSave = false, .settingsFile = desc.settings.settingsFile});
+    EXPECT_EQ(settings.getSetting<ContextSettings>(SettingsKeys::CONTEXT_SETTINGS).graphicsAPI, VL_API_BEST);
+    fs::remove(desc.settings.settingsFile);
+}
+
+TEST_F(TestApplication, PopupWindowStyleRuns) {
+    ApplicationDesc desc = createApplicationDesc();
+    desc.windowStyle = VL_WINDOW_STYLE_POPUP;
+    auto app = createUP<Application>(desc, m_ProgramArgs);
+    StoppingLayer::frameCount = 0;
+    app->createAppLayer<StoppingLayer>(*app, 1);
+
+    app->run();
+
+    EXPECT_EQ(StoppingLayer::frameCount, 1);
+}
+
+#if defined(VL_PLATFORM_LINUX)
+
+TEST_F(TestApplication, GraphicsAPIOfTheAppOverridesTheSettings) {
+    ApplicationDesc desc = createApplicationDesc();
+    desc.graphicsAPI = VL_API_OPENGL_ES;
+    auto app = createUP<Application>(desc, m_ProgramArgs);
+    StoppingLayer::frameCount = 0;
+    app->createAppLayer<StoppingLayer>(*app, 2);
+
+    EXPECT_EQ(app->getAppData().getContext().getType(), VL_API_OPENGL_ES);
+    app->run(); // ImGui frames on OpenGL ES
+    EXPECT_EQ(StoppingLayer::frameCount, 2);
+}
+
+#endif

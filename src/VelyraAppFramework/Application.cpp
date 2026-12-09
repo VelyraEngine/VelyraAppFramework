@@ -26,7 +26,7 @@ namespace Velyra::App {
     m_UseDockSpace(appDesc.useDockSpace),
     m_Settings(processSettingsDesc(appDesc)) {
         createWindow(appDesc);
-        createContext();
+        createContext(appDesc);
         createImGuiContext(appDesc);
         createAppData(programArgs);
     }
@@ -51,7 +51,7 @@ namespace Velyra::App {
         const UP<Core::Context>& context = m_Window->getContext();
 
         TimePoint lastFrameTime = getTime() - 1ms;
-        while (m_Window->isOpen()) {
+        while (m_Window->isOpen() && !isStopRequested()) {
             processEvents();
 
             context->beginFrame();
@@ -84,6 +84,14 @@ namespace Velyra::App {
         }
     }
 
+    void Application::requestStop() {
+        m_StopRequested.store(true);
+    }
+
+    bool Application::isStopRequested() const {
+        return m_StopRequested.load();
+    }
+
     void Application::drawActiveLayout(const U32 dockSpaceID) const {
         const LayoutID activeLayoutID = m_AppData->getActiveLayout();
         if (activeLayoutID == NO_LAYOUT) {
@@ -110,20 +118,27 @@ namespace Velyra::App {
         windowDesc.width = windowSettings.width;
         windowDesc.height = windowSettings.height;
         windowDesc.title = appDesc.applicationName;
+        windowDesc.style = appDesc.windowStyle;
         m_Window = Core::WindowFactory::createWindow(windowDesc);
 
         VL_POSTCONDITION(m_Window != nullptr, "Failed to create window");
     }
 
-    void Application::createContext() const {
+    void Application::createContext(const ApplicationDesc& appDesc) const {
         VL_PRECONDITION(m_Window != nullptr, "Failed to create window");
 
         const auto contextSettings = m_Settings.getSetting<ContextSettings>(SettingsKeys::CONTEXT_SETTINGS);
 
+        // An API the app needs wins over the API of the settings file, which is only a preference of the user
         Core::ContextDesc contextDesc;
-        contextDesc.api = contextSettings.graphicsAPI;
+        contextDesc.api = appDesc.graphicsAPI != VL_API_BEST ? appDesc.graphicsAPI : contextSettings.graphicsAPI;
+        if (appDesc.graphicsAPI != VL_API_BEST && contextSettings.graphicsAPI != VL_API_BEST && contextSettings.graphicsAPI != appDesc.graphicsAPI) {
+            SPDLOG_LOGGER_WARN(m_Logger, "The app needs {}, ignoring {} from the settings file", appDesc.graphicsAPI, contextSettings.graphicsAPI);
+        }
 
         const UP<Core::Context>& context = m_Window->createContext(contextDesc);
+        VL_POSTCONDITION(context != nullptr, "Failed to create a {} context", contextDesc.api);
+        SPDLOG_LOGGER_INFO(m_Logger, "Created a {} context", context->getType());
         context->setVerticalSynchronisation(contextSettings.enableVSync);
     }
 
@@ -196,9 +211,10 @@ namespace Velyra::App {
         VL_PRECONDITION(m_Window->getContext() != nullptr, "Failed to create context");
 
         const UP<Core::Context>& context = m_Window->getContext();
-        ContextSettings settings;
+        // The API in the settings stays the requested one (e.g. VL_API_BEST), not the one it resolved to. Otherwise
+        // the first start would pin the API of that machine and VL_API_BEST would never be evaluated again.
+        auto settings = m_Settings.getSetting<ContextSettings>(SettingsKeys::CONTEXT_SETTINGS);
         settings.enableVSync = context->isVerticalSynchronisationEnabled();
-        settings.graphicsAPI = context->getType();
         m_Settings.setSetting<ContextSettings>(SettingsKeys::CONTEXT_SETTINGS, settings);
 
         m_Window->destroyContext();
