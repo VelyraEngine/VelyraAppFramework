@@ -34,6 +34,8 @@ set(VELYRA_APP_FRAMEWORK_HEADERS
 
     include/VelyraAppFramework/Widgets/Popup.hpp
     include/VelyraAppFramework/Widgets/RegexInput.hpp
+    include/VelyraAppFramework/Widgets/InputHistory.hpp
+    include/VelyraAppFramework/Widgets/SuggestionInput.hpp
     include/VelyraAppFramework/Widgets/Panel.hpp
     include/VelyraAppFramework/Widgets/IPanel.hpp
     include/VelyraAppFramework/Widgets/Terminal.hpp
@@ -63,6 +65,8 @@ set(VELYRA_APP_FRAMEWORK_SRC
 
     src/VelyraAppFramework/Widgets/Popup.cpp
     src/VelyraAppFramework/Widgets/RegexInput.cpp
+    src/VelyraAppFramework/Widgets/InputHistory.cpp
+    src/VelyraAppFramework/Widgets/SuggestionInput.cpp
     src/VelyraAppFramework/Widgets/Panel.cpp
     src/VelyraAppFramework/Widgets/IPanel.cpp
     src/VelyraAppFramework/Widgets/Terminal.cpp
@@ -84,6 +88,7 @@ set(VELYRA_APP_FRAMEWORK_TEST_SRC
     test/TestSettings.cpp
     test/TestJsonMerge.cpp
     test/TestTerminal.cpp
+    test/TestInputHistory.cpp
     test/TestApplication.cpp
 )
 
