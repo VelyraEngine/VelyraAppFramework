@@ -13,7 +13,7 @@ namespace Velyra::App {
     };
 
     struct VL_API ContextSettings {
-        // VL_API_BEST lets the window pick the best API of the platform, ApplicationDesc::graphicsAPI overrides it
+        // VL_API_BEST lets the window pick the best API of the platform, any other value forces that API
         VL_GRAPHICS_API graphicsAPI = VL_API_BEST;
         bool enableVSync = true;
 

@@ -243,7 +243,7 @@ TEST_F(TestApplication, RequestStopBeforeRunSkipsAllFrames) {
 TEST_F(TestApplication, DefaultGraphicsAPIIsResolvedByTheWindow) {
     auto app = createApplication();
 
-    // Neither the app nor the settings ask for an API, the window picks one
+    // The settings do not ask for an API, the window picks one
     EXPECT_NE(app->getAppData().getContext().getType(), VL_API_BEST);
 }
 
@@ -275,9 +275,16 @@ TEST_F(TestApplication, PopupWindowStyleRuns) {
 
 #if defined(VL_PLATFORM_LINUX)
 
-TEST_F(TestApplication, GraphicsAPIOfTheAppOverridesTheSettings) {
+TEST_F(TestApplication, GraphicsAPIOfTheSettingsIsUsed) {
     ApplicationDesc desc = createApplicationDesc();
-    desc.graphicsAPI = VL_API_OPENGL_ES;
+    desc.settings.settingsFile = fs::temp_directory_path() / "VelyraTestApplication" / "settings_opengl_es.json";
+    {
+        Settings settings(SettingsDesc{.enableSave = true, .settingsFile = desc.settings.settingsFile});
+        ContextSettings contextSettings;
+        contextSettings.graphicsAPI = VL_API_OPENGL_ES;
+        settings.setSetting(SettingsKeys::CONTEXT_SETTINGS, contextSettings);
+    }
+
     auto app = createUP<Application>(desc, m_ProgramArgs);
     StoppingLayer::frameCount = 0;
     app->createAppLayer<StoppingLayer>(*app, 2);
@@ -285,6 +292,8 @@ TEST_F(TestApplication, GraphicsAPIOfTheAppOverridesTheSettings) {
     EXPECT_EQ(app->getAppData().getContext().getType(), VL_API_OPENGL_ES);
     app->run(); // ImGui frames on OpenGL ES
     EXPECT_EQ(StoppingLayer::frameCount, 2);
+    app.reset();
+    fs::remove(desc.settings.settingsFile);
 }
 
 #endif

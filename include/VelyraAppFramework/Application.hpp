@@ -22,12 +22,6 @@ namespace Velyra::App {
          */
         bool useDockSpace = false;
         /**
-         * @brief The graphics API the app needs. VL_API_BEST means the app works with any API: the API in the
-         *        ContextSettings of the settings file is used then, which is VL_API_BEST by default, so the window
-         *        picks the best API the platform supports. Any other value overrides the settings file.
-         */
-        VL_GRAPHICS_API graphicsAPI = VL_API_BEST;
-        /**
          * @brief Decorations of the main window, e.g. VL_WINDOW_STYLE_POPUP for a window without title bar (kiosk)
          */
         VL_WINDOW_STYLE windowStyle = VL_WINDOW_STYLE_DEFAULT;
@@ -84,7 +78,7 @@ namespace Velyra::App {
 
         void createWindow(const ApplicationDesc& appDesc);
 
-        void createContext(const ApplicationDesc& appDesc) const;
+        void createContext() const;
 
         void createImGuiContext(const ApplicationDesc& appDesc);
 

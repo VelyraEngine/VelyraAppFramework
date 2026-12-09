@@ -26,7 +26,7 @@ namespace Velyra::App {
     m_UseDockSpace(appDesc.useDockSpace),
     m_Settings(processSettingsDesc(appDesc)) {
         createWindow(appDesc);
-        createContext(appDesc);
+        createContext();
         createImGuiContext(appDesc);
         createAppData(programArgs);
     }
@@ -124,17 +124,14 @@ namespace Velyra::App {
         VL_POSTCONDITION(m_Window != nullptr, "Failed to create window");
     }
 
-    void Application::createContext(const ApplicationDesc& appDesc) const {
+    void Application::createContext() const {
         VL_PRECONDITION(m_Window != nullptr, "Failed to create window");
 
         const auto contextSettings = m_Settings.getSetting<ContextSettings>(SettingsKeys::CONTEXT_SETTINGS);
 
-        // An API the app needs wins over the API of the settings file, which is only a preference of the user
+        // The API is up to the user (settings file), VL_API_BEST lets the window pick the best one of the platform
         Core::ContextDesc contextDesc;
-        contextDesc.api = appDesc.graphicsAPI != VL_API_BEST ? appDesc.graphicsAPI : contextSettings.graphicsAPI;
-        if (appDesc.graphicsAPI != VL_API_BEST && contextSettings.graphicsAPI != VL_API_BEST && contextSettings.graphicsAPI != appDesc.graphicsAPI) {
-            SPDLOG_LOGGER_WARN(m_Logger, "The app needs {}, ignoring {} from the settings file", appDesc.graphicsAPI, contextSettings.graphicsAPI);
-        }
+        contextDesc.api = contextSettings.graphicsAPI;
 
         const UP<Core::Context>& context = m_Window->createContext(contextDesc);
         VL_POSTCONDITION(context != nullptr, "Failed to create a {} context", contextDesc.api);
