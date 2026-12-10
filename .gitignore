@@ -42,3 +42,6 @@
 
 # Build folder of VelyraBuildUtils/ci/build-and-test.sh
 build-ci/
+
+# Build folders of VelyraBuildUtils/Docker/run.sh
+build-docker-*/
