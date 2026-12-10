@@ -133,20 +133,44 @@ public:
     SP<App::Node> getLayout() override {
         using namespace Velyra::App;
 
+        // Documents as tabs, each with a layout of its own
+        std::vector<SP<Node>> documents;
+        for (const int id: m_Documents) {
+            const std::string suffix = "###Doc" + std::to_string(id);
+            documents.push_back(createPanel({
+                .name = "Document " + std::to_string(id) + suffix,
+                .content = horizontalSplit(
+                    createPanel({.name = "Details" + suffix, .drawFunction = [id] { ImGui::Text("Details of document %d", id); }, .sizeRatio = 0.3f}),
+                    createPanel({.name = "Plots" + suffix, .drawFunction = [id] { ImGui::Text("Plots of document %d", id); }, .sizeRatio = 0.7f})
+                ),
+                .onClose = [this, id] { std::erase(m_Documents, id); },
+                .unsaved = id % 2 == 0,
+            }));
+        }
+        if (documents.empty()) {
+            documents.push_back(createPanel({.name = "Welcome", .drawFunction = [] { ImGui::Text("No documents open"); }}));
+        }
+
         return createLayout(
             verticalSplit(
                 createPanel({.name = "Top", .drawFunction = [this] {
                     if (ImGui::Button("Switch to layout 1")) {
                         m_AppData.setActiveLayout(LAYOUT_1_ID);
                     }
-                }, .sizeRatio = 0.3f}),
-                createPanel({.name = "Bottom", .drawFunction = [] { ImGui::Text("This is layout 2"); }})
+                    ImGui::SameLine();
+                    if (ImGui::Button("Open document")) {
+                        m_Documents.push_back(m_NextDocument++);
+                    }
+                }, .sizeRatio = 0.2f}),
+                tabGroup({.name = "Documents", .sizeRatio = 0.8f}, std::move(documents))
             )
         );
     }
 
 private:
     App::AppData& m_AppData;
+    std::vector<int> m_Documents = {1, 2};
+    int m_NextDocument = 3;
 };
 
 class ExampleLayer: public App::Layer {

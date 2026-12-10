@@ -340,3 +340,39 @@ TEST_F(TestLayoutEngine, DuplicatePanelNamesReportedOnce) {
     ASSERT_EQ(engine.get_m_ReportedDuplicates().size(), 1);
     EXPECT_TRUE(engine.get_m_ReportedDuplicates().contains(hashName("A")));
 }
+
+TEST_F(TestLayoutEngine, OnlyTheIdAfterTripleHashIdentifiesAName) {
+    EXPECT_EQ(hashName("Config###Doc1"), hashName("Config *###Doc1"));
+    EXPECT_NE(hashName("Config###Doc1"), hashName("Config###Doc2"));
+    EXPECT_NE(hashName("Config##Doc1"), hashName("Config *##Doc1"));
+}
+
+TEST_F(TestLayoutEngine, ResizeKeptWhenTheTitleChanges) {
+    engine.calculate(*horizontalSplit(createPanel({.name = "A###1", .sizeRatio = 0.5f}), createPanel({.name = "B", .sizeRatio = 0.5f})), 0, 0, 100, 100);
+    engine.resizePanel("A###1", 20.0f, 0.0f, Right);
+
+    engine.calculate(*horizontalSplit(createPanel({.name = "A *###1", .sizeRatio = 0.5f}), createPanel({.name = "B", .sizeRatio = 0.5f})), 0, 0, 100, 100);
+    expectRect(engine, "A###1", 0, 0, 70, 100);
+}
+
+TEST_F(TestLayoutEngine, TabGroupChildrenShareTheGroupRect) {
+    engine.calculate(*horizontalSplit(
+        createPanel({.name = "Navigator", .sizeRatio = 0.25f}),
+        tabGroup({.name = "Tabs", .sizeRatio = 0.75f}, createPanel({.name = "A", .sizeRatio = 0.1f}), createPanel({.name = "B"}))
+    ), 0, 0, 400, 100);
+
+    // Without an ImGui context there is no tab bar to make room for
+    expectRect(engine, "A", 100, 0, 300, 100);
+    expectRect(engine, "B", 100, 0, 300, 100);
+    EXPECT_TRUE(findNode(engine, "A").visible);
+    EXPECT_FALSE(findNode(engine, "B").visible);
+}
+
+TEST_F(TestLayoutEngine, TabGroupWithVectorOfChildren) {
+    std::vector<SP<Node>> children;
+    children.push_back(createPanel({.name = "A"}));
+    children.push_back(createPanel({.name = "B"}));
+    const SP<Node> group = tabGroup({.name = "Tabs"}, std::move(children));
+    engine.calculate(*group, 0, 0, 100, 100);
+    EXPECT_EQ(engine.get_m_Nodes().size(), 3u);
+}

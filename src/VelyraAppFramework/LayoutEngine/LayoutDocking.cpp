@@ -69,8 +69,9 @@ namespace Velyra::App {
 
         class DockPlacer {
         public:
-            DockPlacer(const std::vector<LayoutNode>& nodes, const ImGuiID dockSpaceID, ImGuiDockNode* root, const bool placeAll):
+            DockPlacer(const std::vector<LayoutNode>& nodes, const ImGuiID dockSpaceID, ImGuiDockNode* root, const bool placeAll, const std::vector<U64>& focusStamps):
             m_Nodes(nodes),
+            m_FocusStamps(focusStamps),
             m_DockSpaceID(dockSpaceID),
             m_Root(root),
             m_DockIDs(nodes.size(), 0),
@@ -145,6 +146,13 @@ namespace Velyra::App {
              */
             ImGuiID findTarget(const Size nodeIndex) {
                 const Size parentIndex = m_Nodes[nodeIndex].parent;
+                if (parentIndex != NO_PARENT && m_Nodes[parentIndex].type == NodeType::TabGroup) {
+                    if (const ImGuiDockNode* tabNode = mostRecentTabNode(parentIndex)) {
+                        return tabNode->ID;
+                    }
+                    // None of the tabs is in a dock node: place the group as if it was new
+                    return findTarget(parentIndex);
+                }
                 if (parentIndex == NO_PARENT || isCentralNodeFree()) {
                     m_CentralNodeTaken = true;
                     const ImGuiDockNode* central = centralNode();
@@ -168,6 +176,32 @@ namespace Velyra::App {
                 }
                 // No docked sibling, e.g. they all float: at the border of the whole dockspace
                 return splitNextTo(nodeIndex, parentIndex, m_DockSpaceID, localIndex > 0);
+            }
+
+            /**
+             * @brief The dock node of the child of the tab group that had the focus most recently, wherever that dock
+             *        node is. nullptr if none of the children is in a dock node.
+             */
+            ImGuiDockNode* mostRecentTabNode(const Size groupIndex) const {
+                const LayoutNode& group = m_Nodes[groupIndex];
+                ImGuiDockNode* result = nullptr;
+                U64 resultStamp = 0;
+                for (Size i = group.firstChild; i < group.firstChild + group.childCount; i++) {
+                    if (m_Nodes[i].type != NodeType::Panel) {
+                        continue;
+                    }
+                    ImGuiDockNode* node = m_DockIDs[i] != 0 ? ImGui::DockBuilderGetNode(m_DockIDs[i]) : nullptr;
+                    if (node == nullptr) {
+                        // Floating, e.g. in another OS window: tabs always have a dock node of their own
+                        const ImGuiWindow* window = ImGui::FindWindowByName(m_Nodes[i].getPanel().name.c_str());
+                        node = window != nullptr && window->DockId != 0 ? ImGui::DockBuilderGetNode(window->DockId) : nullptr;
+                    }
+                    if (node != nullptr && (result == nullptr || m_FocusStamps[i] > resultStamp)) {
+                        result = node;
+                        resultStamp = m_FocusStamps[i];
+                    }
+                }
+                return result;
             }
 
             ImGuiID splitNextTo(const Size nodeIndex, const Size siblingIndex, const ImGuiID siblingNodeID, const bool after) {
@@ -211,6 +245,12 @@ namespace Velyra::App {
                     return;
                 }
                 if (node.childCount == 0) {
+                    return;
+                }
+                if (node.type == NodeType::TabGroup) {
+                    for (Size i = node.firstChild; i < node.firstChild + node.childCount; i++) {
+                        placeSubtree(i, dockID);
+                    }
                     return;
                 }
                 const Size first = node.firstChild;
@@ -271,6 +311,7 @@ namespace Velyra::App {
 
         private:
             const std::vector<LayoutNode>& m_Nodes;
+            const std::vector<U64>& m_FocusStamps;
             const ImGuiID m_DockSpaceID;
             ImGuiDockNode* m_Root;
 
@@ -282,12 +323,12 @@ namespace Velyra::App {
 
     }
 
-    bool dockNewPanels(const std::vector<LayoutNode>& nodes, const ImGuiID dockSpaceID, const bool placeAll) {
+    bool dockNewPanels(const std::vector<LayoutNode>& nodes, const ImGuiID dockSpaceID, const bool placeAll, const std::vector<U64>& focusStamps) {
         ImGuiDockNode* root = ImGui::DockBuilderGetNode(dockSpaceID);
         if (root == nullptr || nodes.empty()) {
             return false;
         }
-        DockPlacer placer(nodes, dockSpaceID, root, placeAll);
+        DockPlacer placer(nodes, dockSpaceID, root, placeAll, focusStamps);
         if (!placer.needsPlacement()) {
             return false;
         }

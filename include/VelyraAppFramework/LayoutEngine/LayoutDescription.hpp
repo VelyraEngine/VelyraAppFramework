@@ -10,7 +10,8 @@ namespace Velyra::App {
     enum class NodeType {
         Panel,
         HorizontalSplit, // Children are placed next to each other, from left to right
-        VerticalSplit    // Children are placed below each other, from top to bottom
+        VerticalSplit,   // Children are placed below each other, from top to bottom
+        TabGroup         // Children are tabs that share the same place, only the selected one is visible
     };
 
     struct VL_API Node {
@@ -24,11 +25,24 @@ namespace Velyra::App {
     void defaultDrawFunction();
 
     struct VL_API Panel{
-        std::string name; // Must be unique within the layout, it is used as the ImGui window name and to identify the panel between frames
+        // Must be unique within the layout, it is used as the ImGui window name and to identify the panel between
+        // frames. Like in ImGui, only the part after "###" identifies the panel, so the text before it may change.
+        std::string name;
         DrawFunction drawFunction = defaultDrawFunction;
         bool resizable = true;
         bool collapsible = false;
         float sizeRatio = DONT_CARE; // Relative size ratio compared to other nodes in the same split
+
+        // A layout tree drawn inside this panel instead of drawFunction. With a dockspace, the panel gets a dockspace
+        // of its own: its panels can be rearranged inside it, but never leave it. Without a dockspace, the tree is
+        // laid out inside the panel. The panels of the tree must have names that are unique within the whole layout.
+        SP<Node> content = nullptr;
+        // When set, the panel shows a close button (on its tab, or on its title bar) and this is called when the user
+        // clicks it. The panel is not removed, it stays until it is left out of the layout tree.
+        std::function<void()> onClose = nullptr;
+        bool unsaved = false; // Shows a dot on the tab or title bar of the panel
+        // Called in the frame the panel, or anything inside its content, gets the focus
+        std::function<void()> onFocus = nullptr;
     };
 
     struct VL_API SplitDesc {
@@ -93,6 +107,26 @@ namespace Velyra::App {
     template<LayoutNodeType... NODES>
     UP<Node> verticalSplit(NODES&&... nodes) {
         return verticalSplit(SplitDesc{}, std::forward<NODES>(nodes)...);
+    }
+
+    /**
+     * @brief The children are tabs in one place. With a dockspace, they are docked as tabs in the same dock node and a
+     *        child that needs a place is docked next to the child that had the focus most recently. Without a
+     *        dockspace, a tab bar is drawn above the selected child. The sizeRatio of the children is not used. With a
+     *        dockspace, the children must be panels.
+     */
+    template<LayoutNodeType... NODES>
+    UP<Node> tabGroup(const SplitDesc& desc, NODES&&... nodes) {
+        return createUP<Split>(NodeType::TabGroup, desc, std::forward<NODES>(nodes)...);
+    }
+
+    /**
+     * @brief Tab group with a number of children only known at runtime
+     */
+    inline UP<Node> tabGroup(const SplitDesc& desc, std::vector<SP<Node>> nodes) {
+        auto group = createUP<Split>(NodeType::TabGroup, desc);
+        group->children = std::move(nodes);
+        return group;
     }
 
 }

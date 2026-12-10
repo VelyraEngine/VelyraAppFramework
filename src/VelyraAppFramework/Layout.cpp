@@ -15,6 +15,10 @@ namespace Velyra::App {
         m_LayoutEngine.resetResizes();
     }
 
+    void Layout::focusPanel(const std::string_view panelName) {
+        m_LayoutEngine.focusPanel(panelName);
+    }
+
     void Layout::draw(const U32 dockSpaceID) {
         const SP<Node> root = getLayout();
         if (root == nullptr) {

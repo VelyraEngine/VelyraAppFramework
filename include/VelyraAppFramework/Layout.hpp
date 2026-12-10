@@ -32,6 +32,12 @@ namespace Velyra::App {
          */
         void resetResizes();
 
+        /**
+         * @brief Brings the panel with the given name to the front on the next frame: its tab is selected and it gets
+         *        the focus, also when it is docked in another OS window.
+         */
+        void focusPanel(std::string_view panelName);
+
     private:
         friend Application;
 

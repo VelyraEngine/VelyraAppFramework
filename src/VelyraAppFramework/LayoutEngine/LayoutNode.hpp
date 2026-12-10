@@ -10,7 +10,13 @@ namespace Velyra::App {
 
     constexpr Size NO_PARENT = std::numeric_limits<Size>::max();
 
-    inline NodeID hashName(const std::string_view name) {
+    /**
+     * @brief Like ImGui, only the part from "###" on identifies a name, so the text before it can change
+     */
+    inline NodeID hashName(std::string_view name) {
+        if (const Size idStart = name.find("###"); idStart != std::string_view::npos) {
+            name = name.substr(idStart);
+        }
         return std::hash<std::string_view>{}(name);
     }
 
@@ -30,6 +36,8 @@ namespace Velyra::App {
         Size parent = NO_PARENT;
         Size firstChild = 0;
         Size childCount = 0;
+
+        bool visible = true; // False when the node is in a tab of a tab group that is not selected
 
         float ratio = DONT_CARE; // Resolved ratio compared to its siblings, all siblings sum up to 1
         ImVec2 position = ImVec2(0.0f, 0.0f);
